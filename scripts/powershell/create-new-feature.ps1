@@ -129,6 +129,25 @@ function ConvertTo-CleanBranchName {
     
     return $Name.ToLower() -replace '[^a-z0-9]', '-' -replace '-{2,}', '-' -replace '^-', '' -replace '-$', ''
 }
+
+# Function to create the same branch in every git submodule
+function New-SubmoduleBranches {
+    param([string]$BranchName)
+
+    # Nothing to do when there are no submodules
+    if (-not (Test-Path (Join-Path $repoRoot '.gitmodules'))) {
+        return
+    }
+
+    git submodule foreach --recursive pwsh -Command "
+        `$branch = '$BranchName'
+        if (git checkout -b `$branch 2>`$null) {
+            Write-Host '[specify] Created branch' `$branch 'in' `$displaypath
+        } else {
+            Write-Warning '[specify] Warning: Could not create branch' `$branch 'in' `$displaypath '(may already exist)'
+        }
+    "
+}
 $fallbackRoot = (Find-RepositoryRoot -StartDir $PSScriptRoot)
 if (-not $fallbackRoot) {
     Write-Error "Error: Could not determine repository root. Please run this script from within the repository."
@@ -247,6 +266,7 @@ if ($hasGit) {
     } catch {
         Write-Warning "Failed to create git branch: $branchName"
     }
+    New-SubmoduleBranches -BranchName $branchName
 } else {
     Write-Warning "[specify] Warning: Git repository not detected; skipped branch creation for $branchName"
 }

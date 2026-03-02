@@ -149,6 +149,25 @@ check_existing_branches() {
     echo $((max_num + 1))
 }
 
+# Function to create the same branch in every git submodule
+create_submodule_branches() {
+    local branch_name="$1"
+
+    # Nothing to do when there are no submodules
+    if [ ! -f "$REPO_ROOT/.gitmodules" ]; then
+        return 0
+    fi
+
+    git submodule foreach --recursive bash -c '
+        branch="$0"
+        if git checkout -b "$branch" 2>/dev/null; then
+            echo "[specify] Created branch $branch in $displaypath"
+        else
+            >&2 echo "[specify] Warning: Could not create branch $branch in $displaypath (may already exist)"
+        fi
+    ' "$branch_name"
+}
+
 # Function to clean and format a branch name
 clean_branch_name() {
     local name="$1"
@@ -273,6 +292,7 @@ fi
 
 if [ "$HAS_GIT" = true ]; then
     git checkout -b "$BRANCH_NAME"
+    create_submodule_branches "$BRANCH_NAME"
 else
     >&2 echo "[specify] Warning: Git repository not detected; skipped branch creation for $BRANCH_NAME"
 fi
